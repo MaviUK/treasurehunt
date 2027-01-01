@@ -1,9 +1,15 @@
 import {SUPABASE_URL,PUBLISHABLE_KEY} from './config.js';
 let token=null;
-let currentUser=null;
+let currentUser=null,refreshToken=null,expiresAt=0,renewing=null;
+function acceptSession(d){token=d.access_token;refreshToken=d.refresh_token;expiresAt=Date.now()+1000*(d.expires_in||3600);currentUser=d.user||currentUser;}
+async function renewSession(){
+ if(!refreshToken||!token||Date.now()<expiresAt-60000)return;
+ if(!renewing)renewing=request('/auth/v1/token?grant_type=refresh_token',{method:'POST',auth:false,body:{refresh_token:refreshToken}}).then(acceptSession).finally(()=>{renewing=null});
+ await renewing;
+}
 async function request(path,{method='GET',body,auth=true,prefer}={}){
   const headers={apikey:PUBLISHABLE_KEY,'Content-Type':'application/json'};
-  if(auth){if(!token)throw Error('Sign in first.');headers.Authorization='Bearer '+token}
+  if(auth){await renewSession();if(!token)throw Error('Sign in first.');headers.Authorization='Bearer '+token}
   if(prefer)headers.Prefer=prefer;
   const response=await fetch(SUPABASE_URL+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body)});
   let data;try{data=await response.json()}catch{data=null}
@@ -12,17 +18,17 @@ async function request(path,{method='GET',body,auth=true,prefer}={}){
 }
 export async function signIn(email,password){
   const d=await request('/auth/v1/token?grant_type=password',{method:'POST',auth:false,body:{email,password}});
-  token=d.access_token;currentUser=d.user;
+  acceptSession(d);
   try {
     const membership=await request('/rest/v1/hunt_admins?select=user_id');
     if(!membership?.length)throw Error('Your account is signed in but has not been granted organiser access.');
-  } catch(e){token=null;currentUser=null;throw e}
+  } catch(e){token=null;currentUser=null;refreshToken=null;expiresAt=0;throw e}
   return currentUser;
 }
 export async function signUp(email,password){
   return request('/auth/v1/signup',{method:'POST',auth:false,body:{email,password}});
 }
-export async function signOut(){try{if(token)await request('/auth/v1/logout',{method:'POST'})}finally{token=null;currentUser=null}}
+export async function signOut(){try{if(token)await request('/auth/v1/logout',{method:'POST'})}finally{token=null;currentUser=null;refreshToken=null;expiresAt=0}}
 export async function readEvents(){
   const [series,events]=await Promise.all([request('/rest/v1/hunt_series?select=*&order=created_at.desc'),request('/rest/v1/hunt_event_drafts?select=*&order=event_date.asc,start_time.asc')]);
   return {series,events};
@@ -41,7 +47,7 @@ export async function saveEvent(d){
 // Practice-player access uses confirmed Supabase Auth users, not organiser membership.
 export async function signInPlayer(email,password){
   const d=await request('/auth/v1/token?grant_type=password',{method:'POST',auth:false,body:{email,password}});
-  token=d.access_token;currentUser=d.user;return currentUser;
+  acceptSession(d);return currentUser;
 }
 export const readPracticeLobbies=()=>request('/rest/v1/hunt_practice_lobbies?select=*&order=event_date.asc,start_time.asc');
 const rpc=(name,params={})=>request('/rest/v1/rpc/'+name,{method:'POST',body:params});
@@ -50,5 +56,18 @@ export const createPracticeTeam=(eventId,name,nickname)=>rpc('hunt_create_team',
 export const joinPracticeTeam=(eventId,code,nickname)=>rpc('hunt_join_team',{p_event_id:eventId,p_code:code,p_nickname:nickname});
 export const lockPracticeTeam=eventId=>rpc('hunt_lock_team',{p_event_id:eventId});
 export const leavePracticeTeam=eventId=>rpc('hunt_leave_team',{p_event_id:eventId});
-export const readPracticeSummary=eventId=>rpc('hunt_practice_summary',{p_event_id:eventId});
+export async function readPracticeSummary(eventId){
+ const [practice,game]=await Promise.all([rpc('hunt_practice_summary',{p_event_id:eventId}),rpc('hunt_game_summary',{p_event_id:eventId})]);
+ return practice?{...practice,game}:null;
+}
 export const setPracticeLobby=(eventId,open)=>rpc('hunt_set_practice_lobby',{p_event_id:eventId,p_open:open});
+
+export const readMyGame=eventId=>rpc('hunt_my_game',{p_event_id:eventId});
+export const startPracticeGame=eventId=>rpc('hunt_start_game',{p_event_id:eventId});
+export const gameCheckIn=(eventId,visitId,position,deviceId)=>rpc('hunt_game_check_in',{
+ p_event_id:eventId,p_visit_id:visitId,p_lat:position.coords.latitude,p_lon:position.coords.longitude,
+ p_accuracy:position.coords.accuracy,p_sample_at:new Date(position.timestamp).toISOString(),p_device:deviceId
+});
+export const gameAnswer=(eventId,visitId,index,answer)=>rpc('hunt_game_answer',{p_event_id:eventId,p_visit_id:visitId,p_index:index,p_answer:answer});
+
+export const pausePracticeGame=(eventId,pause)=>rpc('hunt_pause_game',{p_event_id:eventId,p_pause:pause});

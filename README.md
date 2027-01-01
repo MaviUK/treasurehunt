@@ -1,4 +1,4 @@
-# HuntLocal — Treasure Hunt v0.2
+# HuntLocal — Treasure Hunt v0.4
 
 A reusable community competition platform, starting in Bangor. The first live Supabase foundation and organiser event editor are implemented. A draft can be saved without GPS/challenge settings complete; it cannot launch a real competition.
 
@@ -6,7 +6,7 @@ A reusable community competition platform, starting in Bangor. The first live Su
 Use a local static HTTP server at the repository root's public directory, e.g. `python -m http.server 8080 --directory public`. On Netlify, deploy the repository with the supplied netlify.toml. No build dependencies. `npm test` verifies recurrence, independent checkpoint copies, and validation.
 
 ## Supabase
-The public client URL/key are in public/config.js (publishable key only, not a service role credential). The migration under supabase/migrations is recorded as applied to the treasurehunt project. Only an authenticated user with an explicit row in public.hunt_admins may read or change series/drafts. Anonymous access is revoked. A new account must first complete sign-up and any email confirmation; an authorised database operator then grants the account organiser membership after verifying the correct identity. Never enable self-assigned admin access. No live events, financial transactions, or player location collection are enabled.
+The public client URL/key are in public/config.js (publishable key only, not a service role credential). The migration under supabase/migrations is recorded as applied to the treasurehunt project. Only an authenticated user with an explicit row in public.hunt_admins may read or change series/drafts. Anonymous access is revoked. A new account must first complete sign-up and any email confirmation; an authorised database operator then grants the account organiser membership after verifying the correct identity. Never enable self-assigned admin access. No cash competitions or financial transactions are enabled. Free practice gameplay is described below.
 
 The event editor stores event-specific, private JSON plans with GPS coordinate pairs, an arrival radius, preferred team capacity, destination clue, and multiple challenge definitions (text, observation, photo or QR). Each generated event date is an independent draft row; copying a plan requires an explicit action and new checkpoint/challenge identities. Optimistic revision checks prevent silent overwrite from another device.
 
@@ -22,4 +22,14 @@ Schema verification used rollback-only synthetic identities: admin created three
 ## v0.3 — practice registration
 The separate player registration page is public, but free test lobbies must be opened explicitly by an authorised organiser. It copies only safe event metadata and preserves team limits when registration is reopened. Each confirmed-email account can join only one team per event; the server serializes registration updates, enforces event and team limits, protects random captain-only invite codes, and requires the minimum player count before a captain may lock the roster. Team and member tables deny direct API access; checked invoker RPCs call internal privileged functions. Existing event drafts and prize details stay private.
 
-Practice registration is not a live hunt; player GPS, secure device verification and server-controlled route/challenge gameplay still need implementation. Test work used rollback-only synthetic accounts, and no test identities or practice lobbies are retained. The security advisor's informational RLS notices about teams and members are intentional: those tables deny all direct access.
+Practice registration is available independently of the server-controlled practice game described below. Test work used rollback-only synthetic accounts, and no test identities or practice lobbies are retained. The security advisor's informational RLS notices about teams and members are intentional: those tables deny all direct access.
+
+
+## v0.4 — free live practice
+- Organiser saves a route with GPS coordinates, radii, preferred capacities, and text/observation challenges. Open registration, have every player register on their own confirmed-email account, then lock each roster. Start explicitly. Locked teams enter the game; registration closes and the saved route is snapshotted.
+- Initial team assignment is round robin; later checkpoints prioritise the lowest active-team / preferred-capacity ratio among unvisited locations, breaking ties by distance then order. Capacity is soft: assignments count travelling teams, not measured crowd occupancy.
+- Each team only receives its current clue. Check-ins require a precise GPS fix no more than 60 seconds old, with the full reported uncertainty circle inside the checkpoint. The server records attendance time, distance, accuracy and a browser UUID, not the submitted latitude/longitude. All players must check in within a rolling two-minute window to view and answer a challenge.
+- The server compares text answers case-insensitively and normalises whitespace; incorrect answers incur a five-second cooldown. Current visit and challenge index prevent duplicate submissions. Each location is visited once. The team can finish after every checkpoint.
+- The organiser may pause or resume; challenge prompts are hidden and progression is blocked while paused. Resumption requires fresh check-ins. The organiser sees counts of assigned/finished teams and unusual travel-speed flags.
+- Browser identifiers and client-provided GPS **are not proof against sophisticated spoofing**. No cash events, payout automation, QR/photo challenge verification, official timed leaderboard, anti-tamper/device attestation or formal prize review are enabled. Physically survey each practice route, use safe walking locations, explain location data, and test with two phones before running larger events.
+- Rollback-only integration tests in `tests/practice_game.sql` simulate 100 teams, balanced initial allocation, access control, attendance gates, invalid readings, device reuse, pause, route completion, and private clues. Only run them in a test database or with their explicit rollback intact.

@@ -18,3 +18,8 @@ Schema verification used rollback-only synthetic identities: admin created three
 - Team membership and device-specific check-ins; authoritative server routing and game state; safe and balanced pedestrian routes; server-controlled challenge reveals and answers; anomaly flags and manual review.
 - Consent, safety, accessibility, location privacy, permissions, retention and event/competition rules. No prizes processed until reviewed.
 - The player walkthrough is a browser-only legacy simulation with sample locations and clues, not connected to live event drafts.
+
+## v0.3 — practice registration
+The separate player registration page is public, but free test lobbies must be opened explicitly by an authorised organiser. It copies only safe event metadata and preserves team limits when registration is reopened. Each confirmed-email account can join only one team per event; the server serializes registration updates, enforces event and team limits, protects random captain-only invite codes, and requires the minimum player count before a captain may lock the roster. Team and member tables deny direct API access; checked invoker RPCs call internal privileged functions. Existing event drafts and prize details stay private.
+
+Practice registration is not a live hunt; player GPS, secure device verification and server-controlled route/challenge gameplay still need implementation. Test work used rollback-only synthetic accounts, and no test identities or practice lobbies are retained. The security advisor's informational RLS notices about teams and members are intentional: those tables deny all direct access.

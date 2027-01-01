@@ -37,3 +37,18 @@ export async function saveEvent(d){
   if(!rows?.length)throw Error('This draft changed on another device. Reload before saving again.');
   return rows[0];
 }
+
+// Practice-player access uses confirmed Supabase Auth users, not organiser membership.
+export async function signInPlayer(email,password){
+  const d=await request('/auth/v1/token?grant_type=password',{method:'POST',auth:false,body:{email,password}});
+  token=d.access_token;currentUser=d.user;return currentUser;
+}
+export const readPracticeLobbies=()=>request('/rest/v1/hunt_practice_lobbies?select=*&order=event_date.asc,start_time.asc');
+const rpc=(name,params={})=>request('/rest/v1/rpc/'+name,{method:'POST',body:params});
+export const readMyTeams=()=>rpc('hunt_my_teams');
+export const createPracticeTeam=(eventId,name,nickname)=>rpc('hunt_create_team',{p_event_id:eventId,p_name:name,p_nickname:nickname});
+export const joinPracticeTeam=(eventId,code,nickname)=>rpc('hunt_join_team',{p_event_id:eventId,p_code:code,p_nickname:nickname});
+export const lockPracticeTeam=eventId=>rpc('hunt_lock_team',{p_event_id:eventId});
+export const leavePracticeTeam=eventId=>rpc('hunt_leave_team',{p_event_id:eventId});
+export const readPracticeSummary=eventId=>rpc('hunt_practice_summary',{p_event_id:eventId});
+export const setPracticeLobby=(eventId,open)=>rpc('hunt_set_practice_lobby',{p_event_id:eventId,p_open:open});

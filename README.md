@@ -1,4 +1,4 @@
-# HuntLocal — Treasure Hunt v0.4
+# HuntLocal — Treasure Hunt v0.4.1
 
 A reusable community competition platform, starting in Bangor. The first live Supabase foundation and organiser event editor are implemented. A draft can be saved without GPS/challenge settings complete; it cannot launch a real competition.
 
@@ -33,3 +33,6 @@ Practice registration is available independently of the server-controlled practi
 - The organiser may pause or resume; challenge prompts are hidden and progression is blocked while paused. Resumption requires fresh check-ins. The organiser sees counts of assigned/finished teams and unusual travel-speed flags.
 - Browser identifiers and client-provided GPS **are not proof against sophisticated spoofing**. No cash events, payout automation, QR/photo challenge verification, official timed leaderboard, anti-tamper/device attestation or formal prize review are enabled. Physically survey each practice route, use safe walking locations, explain location data, and test with two phones before running larger events.
 - Rollback-only integration tests in `tests/practice_game.sql` simulate 100 teams, balanced initial allocation, access control, attendance gates, invalid readings, device reuse, pause, route completion, and private clues. Only run them in a test database or with their explicit rollback intact.
+
+### v0.4.1 — easier checkpoint setup
+Organisers can capture the current GPS position while physically standing at a safe public checkpoint; manual coordinate entry remains available.

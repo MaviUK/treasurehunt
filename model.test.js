@@ -1,0 +1,7 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {occurrenceDates,copyPlan,newCheckpoint,validateDraft,missingItems} from './public/model.js';
+test('monthly anchor does not drift after February',()=>assert.deepEqual(occurrenceDates('2027-01-31','monthly',3),['2027-01-31','2027-02-28','2027-03-31']));
+test('weekly, custom and once generate distinct dates',()=>{assert.deepEqual(occurrenceDates('2027-01-09','weekly',3),['2027-01-09','2027-01-16','2027-01-23']);assert.deepEqual(occurrenceDates('2027-01-09','custom',3,3),['2027-01-09','2027-01-12','2027-01-15']);assert.deepEqual(occurrenceDates('2027-01-09','once',6),['2027-01-09']);});
+test('copy plan makes independent identities and data',()=>{let original=[newCheckpoint()];original[0].name='Clock';let copy=copyPlan(original);assert.notEqual(copy[0].id,original[0].id);assert.notEqual(copy[0].challenges[0].id,original[0].challenges[0].id);copy[0].challenges[0].prompt='New';assert.equal(original[0].challenges[0].prompt,'');});
+test('unfinished checkpoint can be drafted but not ready',()=>{let p=newCheckpoint();p.name='Example';const d={title:'Test',town:'Bangor',event_date:'2027-01-09',start_time:'10:00',min_players:2,max_players:4,max_teams:100,prize_pence:0,checkpoints:[p]};assert.equal(validateDraft(d),'');assert.ok(missingItems(d).length>0);p.latitude='54.6';assert.match(validateDraft(d),/both coordinates/);d.min_players=1;assert.match(validateDraft(d),/Team size/);});

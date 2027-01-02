@@ -1,1 +1,1 @@
-{"name":"huntlocal-treasurehunt","private":true,"type":"module","scripts":{"test":"node --test model.test.js tests/checkpoint-map.test.js tests/geocoding-check.test.js tests/control.test.js tests/player-install.test.js tests/qr.test.js"}}
+{"name":"huntlocal-treasurehunt","private":true,"type":"module","scripts":{"test":"node --test model.test.js tests/checkpoint-map.test.js tests/geocoding-check.test.js tests/control.test.js tests/player-install.test.js tests/qr.test.js tests/practice-rules.test.js tests/capacity.test.js"}}

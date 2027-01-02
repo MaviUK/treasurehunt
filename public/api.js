@@ -41,7 +41,7 @@ export async function createSeries(form){
   return request('/rest/v1/rpc/hunt_create_series',{method:'POST',body:form});
 }
 export async function saveEvent(d){
-  const fields=['title','town','event_date','start_time','max_teams','min_players','max_players','prize_pence','checkpoints','state'];
+  const fields=['title','town','event_date','start_time','max_teams','min_players','max_players','prize_pence','checkpoints','state','additional_rules'];
   const patch=Object.fromEntries(fields.map(f=>[f,d[f]]));
   const rows=await request('/rest/v1/hunt_event_drafts?id=eq.'+encodeURIComponent(d.id)+'&revision=eq.'+Number(d.revision),{method:'PATCH',body:patch,prefer:'return=representation'});
   if(!rows?.length)throw Error('This draft changed on another device. Reload before saving again.');
@@ -92,3 +92,6 @@ export const readTeamEvidence=(eventId,teamId)=>rpc('hunt_team_evidence',{p_even
 export const closePracticeGame=eventId=>rpc('hunt_close_game',{p_event_id:eventId});
 export const reviewPracticeTeam=(eventId,teamId,decision,reason)=>rpc('hunt_review_team',{p_event_id:eventId,p_team_id:teamId,p_decision:decision,p_reason:reason});
 export const publishPracticeResults=eventId=>rpc('hunt_publish_results',{p_event_id:eventId});
+
+export const acknowledgePracticeRules=(eventId,version)=>rpc('hunt_acknowledge_rules',{p_event_id:eventId,p_rules_version:version});
+export const confirmPracticePreflight=(eventId,revision,checks)=>rpc('hunt_confirm_preflight',{p_event_id:eventId,p_revision:revision,p_safe_route:checks.safe_route,p_markers:checks.markers,p_briefed:checks.briefed});

@@ -1,4 +1,4 @@
-# HuntLocal — Treasure Hunt v0.4.1
+# HuntLocal — Treasure Hunt v0.5
 
 A reusable community competition platform, starting in Bangor. The first live Supabase foundation and organiser event editor are implemented. A draft can be saved without GPS/challenge settings complete; it cannot launch a real competition.
 
@@ -36,3 +36,11 @@ Practice registration is available independently of the server-controlled practi
 
 ### v0.4.1 — easier checkpoint setup
 Organisers can capture the current GPS position while physically standing at a safe public checkpoint; manual coordinate entry remains available.
+
+## v0.5 — checkpoint map and address lookup
+In the organiser editor choose **Search / choose on map**. The map starts on a saved checkpoint (Bangor city centre for a new Bangor event; UK overview otherwise), and loads only when opened. Tap or drag the pin, enter coordinates manually, or request a precise phone GPS reading. The circle shows the configured radius (10–200 metres). Apply changes and separately save the event draft. Existing address notes are preserved. Location selection is available even in local demo mode; address search requires a real organiser account.
+
+### Enable address lookup
+Register a free project at https://myprojects.geoapify.com/, then place the new API key in the Netlify project's **Environment variables** as `GEOAPIFY_API_KEY`, scope **Functions**, production context. Mark it as a secret. Deploy again for the new environment variable to take effect. Do not add the key to GitHub, public/config.js, or the browser. The `/api/checkpoint-search` POST function verifies the caller against Supabase's existing admin-only RLS membership, accepts explicitly submitted public landmark searches, rate-limits requests by IP/domain, and sends only the search string and a coarse town bias to Geoapify. No phone coordinates are sent to the geocoder. Geoapify results are suggestions: organisers must verify the precise point. This code does not enable paid API usage or cash events.
+
+The map uses Leaflet 1.9.4 with integrity-pinned CDN assets and OpenStreetMap's standard raster tiles for low-volume, interactive organiser use only, with visible attribution, browser caching and normal referrers. Follow https://operations.osmfoundation.org/policies/tiles/; no bulk downloads or player-side maps. Switch to a dedicated provider with a suitable commercial plan if usage grows. If tiles or geocoding fail, coordinates and device GPS remain available. Tests use mocked upstream responses and never spend real geocoding credits.

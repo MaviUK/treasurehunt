@@ -71,3 +71,13 @@ export const gameCheckIn=(eventId,visitId,position,deviceId)=>rpc('hunt_game_che
 export const gameAnswer=(eventId,visitId,index,answer)=>rpc('hunt_game_answer',{p_event_id:eventId,p_visit_id:visitId,p_index:index,p_answer:answer});
 
 export const pausePracticeGame=(eventId,pause)=>rpc('hunt_pause_game',{p_event_id:eventId,p_pause:pause});
+
+export async function searchCheckpointAddress(query,town){
+  await renewSession();
+  if(!token)throw Error('Sign in as an organiser first.');
+  const res=await fetch('/api/checkpoint-search',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({query,town})});
+  let data;
+  try{data=await res.json()}catch{data=null}
+  if(!res.ok)throw Error(data?.error||(res.status===429?'Too many searches. Wait a minute and try again.':'Address search is unavailable. Use the map or try again.'));
+  return data.results||[];
+}

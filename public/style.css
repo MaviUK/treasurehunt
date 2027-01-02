@@ -6,3 +6,26 @@
 .game-box{margin-top:1.25rem;padding:1rem;background:#f1f6ec;border:1px solid #c5d7bb;border-radius:12px;color:#223b31}
 .game-box h2{margin:.65rem 0}.game-box h3{margin-top:1rem}.game-box .clue-copy{font-size:1.12rem;font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere}
 .game-box .btn{margin-top:.5rem}.game-box .progress{margin:.7rem 0}
+
+/* Private organiser checkpoint map, displayed only while explicitly editing a location. */
+.checkpoint-map-actions{margin-top:.25rem;display:flex;flex-wrap:wrap;gap:.5rem}
+.checkpoint-map-dialog{background:#fffdf8;color:#182e28;border:1px solid #bfcebe;border-radius:18px;box-shadow:0 18px 60px #122d2a4d;padding:0;width:min(760px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto}
+.checkpoint-map-dialog::backdrop{background:#102622b3;backdrop-filter:blur(2px)}
+.map-dialog-head,.map-dialog-footer{padding:16px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px;background:#fffdf8}
+.map-dialog-head{position:sticky;top:0;z-index:1100;border-bottom:1px solid #d8e0d5}
+.map-dialog-head h2{font-size:1.25rem;margin:0}.map-dialog-head p{margin:.35rem 0 0}
+.map-dialog-body{padding:16px 20px;display:grid;gap:12px}
+.map-dialog-footer{position:sticky;bottom:0;z-index:1100;border-top:1px solid #d8e0d5;justify-content:flex-end}
+.map-search-form{display:grid;gap:8px}.map-search-form label{margin:0}
+.map-search-actions{display:flex;gap:8px;flex-wrap:wrap}.map-search-actions .btn{min-height:42px}
+.map-source,.map-status,.map-location-name,.map-dialog-body>p{margin:0}
+.map-status{min-height:1.2em}.map-status.map-error{color:#a52a21}
+.checkpoint-map{height:clamp(230px,44dvh,405px);width:100%;border:1px solid #c9d8cc;border-radius:10px;background:#e9eee5;isolation:isolate;z-index:0}
+.checkpoint-map.map-unavailable{height:65px}
+.map-coordinates{display:grid;grid-template-columns:1fr 1fr .75fr;gap:10px}
+.map-coordinates .field{min-width:0}
+.map-results:not(:empty){display:grid;gap:6px;max-height:200px;overflow:auto}
+.map-result{text-align:left;padding:10px 12px;border:1px solid #cbd8ca;background:#f4f8f1;border-radius:8px;cursor:pointer;color:#152a23;font:inherit;display:grid;gap:3px;width:100%}
+.map-result:hover,.map-result:focus-visible{border-color:#087c52;background:#ecf6eb}
+.checkpoint-map-dialog .leaflet-control-attribution{font-size:10px}
+@media(max-width:480px){.checkpoint-map-dialog{width:calc(100vw - 12px);max-height:calc(100dvh - 12px);border-radius:12px}.map-dialog-head,.map-dialog-body,.map-dialog-footer{padding:12px}.map-coordinates{grid-template-columns:1fr 1fr}.map-coordinates .field:last-child{grid-column:1/-1}.map-dialog-footer .btn{flex:1}.map-search-actions .btn{flex:1}}

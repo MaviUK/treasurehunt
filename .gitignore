@@ -2,3 +2,6 @@
 .env
 .env.*
 node_modules/
+
+# Deployment-only provider status
+public/geocoding-status.json

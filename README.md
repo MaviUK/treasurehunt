@@ -55,3 +55,12 @@ The production build runs the local unit tests and performs one forward-geocodin
 - View a team's latest accepted GPS readings (distance and accuracy, time and travel flag); review flags manually. Ending is permanent; unfinished teams become incomplete and cannot continue. Only after ending may an organiser record cleared, excluded or needs-review decisions with an append-only reason/time audit. Flagged or manually pending finishers must be resolved before practice results can be published; publication freezes decisions. No money or prize payouts.
 - Browser GPS and browser IDs remain spoofable. Flags alone are not disqualification evidence; the logged reading is the latest accepted sample and flag persists. Inspect physical conditions and review with a human organiser. Tests in `tests/competition_control.sql` use synthetic, rollback-only data and verify the entire game plus access, ranks/ties, close, review and final publication.
 - The local editor also offers a clearly marked fictional control room preview; it never changes an actual event.
+
+
+### v0.8 — Player installation and live safety state
+
+Player HQ is a progressive web app with its own home-screen icon, Android install prompt where supported, and manual Android/iOS instructions. There is no requirement to publish an app-store binary for the free pilot. Sessions continue to be in-memory; users must sign in again after a fresh page load.
+
+The worker caches only a generic offline fallback. It deliberately does not store game data, credentials, clues, answers, or GPS, and never queues actions. A successful read of the current team/game state is required within 15 seconds to show a current clue or start a GPS/check-answer action. On lost connection, foreground return or expired freshness, the player hides stale clues and requests a server refresh. The server remains authoritative at submission time. Players must stop if unable to confirm live safety state. Assigned load and accepted readings are not live crowd counts or tamper-proof location proof.
+
+The physical pilot still needs two phones with real location permission, network loss/reconnect testing, and observation of actual check-in accuracy. QR/photo evidence and cash payouts remain disabled pending safe design/validation; don't attach markers to property without permission.

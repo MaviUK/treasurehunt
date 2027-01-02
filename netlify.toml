@@ -5,3 +5,14 @@ publish = "public"
 
 [context.production]
 command = "npm test && node scripts/geocoding-check.mjs"
+
+[[headers]]
+for = "/sw.js"
+[headers.values]
+Cache-Control = "no-cache, no-store, must-revalidate"
+
+[[headers]]
+for = "/manifest.webmanifest"
+[headers.values]
+Content-Type = "application/manifest+json"
+Cache-Control = "no-cache"

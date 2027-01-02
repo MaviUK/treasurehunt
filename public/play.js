@@ -1,14 +1,20 @@
 import * as api from './api.js';
 import {playerStandings} from './control.js';
+import {stateIsFresh} from './connection.js';
 const app=document.querySelector('#player-app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=d=>new Date(d+'T12:00:00Z').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric',timeZone:'Europe/London'});
 let user=null,lobbies=[],teams=[],notice='',error=false,busy=false,selection=null,actionMode='create',timer=null;
 const boards=new Map();
+let lastSync=0,refreshGeneration=0,renderedFresh=false;
+const fresh=()=>stateIsFresh(lastSync,navigator.onLine);
 function banner(){return notice?'<div role="status" class="notice '+(error?'err':'')+'">'+esc(notice)+'</div>':''}
 async function refresh(){
+ const generation=++refreshGeneration;
  const [l,t]=await Promise.all([api.readPracticeLobbies(),api.readMyTeams()]);
- lobbies=l||[];teams=await Promise.all((t||[]).map(async team=>({...team,game:team.locked?await api.readMyGame(team.event_id):null})));
+ const updated=await Promise.all((t||[]).map(async team=>({...team,game:team.locked?await api.readMyGame(team.event_id):null})));
+ if(generation!==refreshGeneration)return;
+ lobbies=l||[];teams=updated;lastSync=Date.now();
  await Promise.all([...boards.entries()].map(async([id,entry])=>{
    if(!teams.some(team=>team.event_id===id&&team.game)){boards.delete(id);return}
    if(Date.now()-entry.checked<15000)return;
@@ -18,13 +24,14 @@ async function refresh(){
 function login(){return '<div class="auth-grid"><section class="hero"><div class="eyebrow">HuntLocal · Practice</div><h1>Find your <em>team.</em></h1><p>Every person signs in on their own phone. Create a team, share its invite code, then lock your roster when everyone has joined.</p><div class="actions"><a class="btn secondary" href="demo.html">Try the clue walkthrough</a></div></section><section class="card"><h2>Player account</h2><p class="muted">Sign in with your verified email, or create a new account.</p>'+banner()+'<form id="login-form" class="form"><label class="field">Email<input type="email" name="email" required autocomplete="username"></label><label class="field">Password<input type="password" name="password" required minlength="8" autocomplete="current-password"></label><button class="btn primary">Sign in</button><button type="submit" name="signup" value="true" class="btn secondary">Create account</button></form><p class="small muted">Practice registration is free. Use a nickname, not your full name. Team names and progress are visible to other participants in the same event. Practice only: GPS is requested when you press Check in. We retain attendance time, distance and accuracy, not your submitted coordinates. No cash prizes.</p></section></div>'}
 function teamCard(t){
   const n=t.members.length,ready=n>=t.min_players,open=t.registration_state==='registration';
-  return '<article class="card teamcard"><div class="edit-head"><div><span class="eyebrow">'+esc(t.town)+' · '+esc(fmt(t.event_date))+'</span><h2>'+esc(t.name)+'</h2><p class="small muted">'+esc(t.title)+'</p></div><span class="tag '+(t.locked?'':'warn')+'">'+(t.locked?'Roster locked':'Forming team')+'</span></div><div class="countline"><strong>'+n+' / '+t.max_players+'</strong><span>players · minimum '+t.min_players+'</span></div><div class="progress light"><div style="width:'+100*n/t.max_players+'%"></div></div>'+t.members.map((m,i)=>'<div class="team-row"><div class="avatar">'+esc(m.nickname.slice(0,1).toUpperCase())+'</div><div class="label"><b>'+esc(m.nickname)+'</b><div class="small muted">'+(m.is_captain?'Captain':'Player')+(m.is_self?' · You':'')+'</div></div><span class="tag">Joined</span></div>').join('')+(t.invite_code?'<div class="invite"><span class="eyebrow">Team invite code</span><strong>'+esc(t.invite_code)+'</strong><p class="small muted">Share this code privately with your teammates. They must sign in and select the same event.</p><button class="btn secondary small-btn" data-action="copy" data-id="'+t.id+'">Copy code</button></div>':'')+'<p class="small muted">'+(t.locked?'Roster locked. Your team is ready for the organiser to start the practice hunt.':!open?'Registration is closed.':ready?'Minimum team size met. The captain can lock this roster.':'Invite at least '+(t.min_players-n)+' more player(s).')+'</p><div class="actions">'+(t.is_captain&&open&&!t.locked?'<button class="btn primary" data-action="lock" data-id="'+t.event_id+'" '+(!ready?'disabled':'')+'>Lock roster</button>':'')+(open&&!t.locked?'<button class="btn danger small-btn" data-action="leave" data-id="'+t.event_id+'">'+(t.is_captain?'Disband empty team':'Leave team')+'</button>':'')+'</div>'+gameCard(t)+(t.game?playerStandings(t.event_id,boards.get(t.event_id)?.data,boards.has(t.event_id)):'')+'</article>'
+  return '<article class="card teamcard"><div class="edit-head"><div><span class="eyebrow">'+esc(t.town)+' · '+esc(fmt(t.event_date))+'</span><h2>'+esc(t.name)+'</h2><p class="small muted">'+esc(t.title)+'</p></div><span class="tag '+(t.locked?'':'warn')+'">'+(t.locked?'Roster locked':'Forming team')+'</span></div><div class="countline"><strong>'+n+' / '+t.max_players+'</strong><span>players · minimum '+t.min_players+'</span></div><div class="progress light"><div style="width:'+100*n/t.max_players+'%"></div></div>'+t.members.map((m,i)=>'<div class="team-row"><div class="avatar">'+esc(m.nickname.slice(0,1).toUpperCase())+'</div><div class="label"><b>'+esc(m.nickname)+'</b><div class="small muted">'+(m.is_captain?'Captain':'Player')+(m.is_self?' · You':'')+'</div></div><span class="tag">Joined</span></div>').join('')+(t.invite_code?'<div class="invite"><span class="eyebrow">Team invite code</span><strong>'+esc(t.invite_code)+'</strong><p class="small muted">Share this code privately with your teammates. They must sign in and select the same event.</p><button class="btn secondary small-btn" data-action="copy" data-id="'+t.id+'">Copy code</button></div>':'')+'<p class="small muted">'+(t.locked?'Roster locked. Your team is ready for the organiser to start the practice hunt.':!open?'Registration is closed.':ready?'Minimum team size met. The captain can lock this roster.':'Invite at least '+(t.min_players-n)+' more player(s).')+'</p><div class="actions">'+(t.is_captain&&open&&!t.locked?'<button class="btn primary" data-action="lock" data-id="'+t.event_id+'" '+(!ready?'disabled':'')+'>Lock roster</button>':'')+(open&&!t.locked?'<button class="btn danger small-btn" data-action="leave" data-id="'+t.event_id+'">'+(t.is_captain?'Disband empty team':'Leave team')+'</button>':'')+'</div>'+gameCard(t)+(t.game&&fresh()?playerStandings(t.event_id,boards.get(t.event_id)?.data,boards.has(t.event_id)):'')+'</article>'
 }
 function gameCard(t){
  const g=t.game;
  if(!g)return '';
- if(g.closed&&!g.finished)return '<section class="game-box"><div class="eyebrow">Practice ended</div><h2>Hunt finished</h2><p>You completed '+g.completed+' / '+g.total+' checkpoints. '+(g.published?'Practice results have been published.':'The organiser is reviewing results.')+' Do not continue to checkpoints.</p></section>';
- if(g.paused)return '<section class="game-box"><div class="eyebrow">Practice paused</div><h2>Stop and stay safe.</h2><p>The organiser has temporarily paused the hunt. Do not continue travelling to checkpoints. Wait for the organiser to resume. Everyone will need a fresh check-in.</p></section>';
+ if(!fresh())return '<section class="game-box connection-warning" role="status"><div class="eyebrow">Waiting for connection</div><h2>Stop and stay safe.</h2><p>Live hunt status is not confirmed. Do not travel or submit a check-in until you reconnect and the organiser status is refreshed.</p><button class="btn primary" data-action="refresh">Reconnect / refresh</button></section>';
+ if(g.closed&&!g.finished)return '<section class="game-box"><div class="eyebrow">Practice ended</div><h2>Practice ended</h2><p>You completed '+g.completed+' / '+g.total+' checkpoints. '+(g.published?'Practice results have been published.':'The organiser is reviewing results.')+' Do not continue to checkpoints.</p></section>';
+ if(g.paused&&!g.finished)return '<section class="game-box"><div class="eyebrow">Practice paused</div><h2>Stop and stay safe.</h2><p>The organiser has temporarily paused the hunt. Do not continue travelling to checkpoints. Wait for the organiser to resume. Everyone will need a fresh check-in.</p></section>';
  if(g.finished)return '<section class="game-box"><div class="eyebrow">Hunt complete</div><h2>All '+g.total+' checkpoints found!</h2><p class="muted small">Practice finish recorded at '+esc(new Date(g.finished_at).toLocaleString('en-GB',{timeZone:'Europe/London'}))+' UK time. No cash prizes. '+(g.published?'Final practice results are ready.':'Finish position remains provisional until organiser review.')+'</p></section>';
  return '<section class="game-box"><div class="edit-head"><span class="eyebrow">Current clue</span><span class="tag">'+g.completed+' / '+g.total+' complete</span></div><h2>Checkpoint '+(g.completed+1)+'</h2><p class="clue-copy">'+esc(g.clue)+'</p><div class="progress light"><div style="width:'+100*g.completed/g.total+'%"></div></div><h3>Team check-in</h3><p><b>'+g.checked+' / '+g.required+'</b> players checked in within the last two minutes.</p><p class="small muted">'+(g.self_checked?'Your check-in is currently valid.':'Your check-in is needed.')+' Everyone must use their own phone and be inside the checkpoint. Stay together while answering.</p><button class="btn primary" data-action="gps" data-id="'+t.event_id+'">'+(g.self_checked?'Refresh my GPS check-in':'Check in with GPS')+'</button>'+(g.challenge?'<div class="divider"><span class="eyebrow">Challenge '+(g.index+1)+' of '+g.challenge_count+'</span><h3>'+esc(g.challenge.prompt)+'</h3><p class="muted small">'+esc(g.challenge.instructions)+'</p><form class="form game-answer" data-event="'+t.event_id+'" data-visit="'+g.visit_id+'" data-index="'+g.index+'"><label class="field">Your answer<input name="answer" required maxlength="500" autocomplete="off"></label><button class="btn primary">Submit answer</button></form></div>':'<p class="small muted">The challenge unlocks when everyone has checked in. Check-ins expire after two minutes.</p>')+'</section>';
 }
@@ -47,8 +54,8 @@ function chooser(){
  if(!l)return '';
  return '<section class="card section"><div class="edit-head"><div><span class="eyebrow">'+esc(l.town)+' · '+esc(fmt(l.event_date))+'</span><h2>'+(actionMode==='create'?'Create your team':'Join an existing team')+'</h2></div><button class="btn secondary small-btn" data-action="cancel">Cancel</button></div><form id="team-form" class="form"><label class="field">Your player nickname<input name="nickname" maxlength="40" required placeholder="Choose a nickname"></label>'+(actionMode==='create'?'<label class="field">Team name<input name="name" maxlength="60" required placeholder="Team Compass"></label>':'<label class="field">Invite code<input name="code" maxlength="16" minlength="16" pattern="[A-Fa-f0-9]{16}" required placeholder="16-character code" autocapitalize="characters" autocomplete="off"></label>')+'<button class="btn primary">'+(actionMode==='create'?'Create team':'Join team')+'</button></form></section>'
 }
-function dashboard(){let open=lobbies.filter(l=>l.state==='registration');return '<div class="page-title"><div><div class="eyebrow">Practice registration</div><h1>Your team HQ</h1><p class="muted">Create or join a team using your own account.</p></div><button class="btn secondary" data-action="refresh">Refresh teams</button></div>'+banner()+'<div class="banner">Free practice only. Real location check-ins and server-controlled clues are enabled once the organiser starts your hunt. No cash prizes.</div>'+(teams.length?'<section class="section"><h2>My teams</h2><div class="teamgrid">'+teams.map(teamCard).join('')+'</div></section>':'')+'<section class="section"><h2>Open practice events</h2><div class="grid">'+(open.length?open.map(eventCard).join(''):'<div class="card"><h3>No open practice events</h3><p class="muted">An organiser must open a practice lobby from an event draft.</p></div>')+'</div>'+chooser()+'</section>'}
-function render(){document.querySelector('#signout').classList.toggle('hidden',!user);app.innerHTML=user?dashboard():login()}
+function dashboard(){let open=lobbies.filter(l=>l.state==='registration');return '<div class="page-title"><div><div class="eyebrow">Practice registration</div><h1>Your team HQ</h1><p class="muted">Create or join a team using your own account.</p></div><button class="btn secondary" data-action="refresh">Refresh teams</button></div>'+banner()+(!fresh()?'<div class="notice err" role="status">Live event status is unavailable. Stop travelling and refresh before continuing.</div>':'')+'<div class="banner">Free practice only. Real location check-ins and server-controlled clues are enabled once the organiser starts your hunt. No cash prizes.</div>'+(teams.length?'<section class="section"><h2>My teams</h2><div class="teamgrid">'+teams.map(teamCard).join('')+'</div></section>':'')+'<section class="section"><h2>Open practice events</h2><div class="grid">'+(open.length?open.map(eventCard).join(''):'<div class="card"><h3>No open practice events</h3><p class="muted">An organiser must open a practice lobby from an event draft.</p></div>')+'</div>'+chooser()+'</section>'}
+function render(){renderedFresh=fresh();document.querySelector('#signout').classList.toggle('hidden',!user);app.innerHTML=user?dashboard():login()}
 async function run(fn){if(busy)return;busy=true;try{await fn()}catch(e){notice=e.message||'Something went wrong.';error=true}finally{busy=false;render()}}
 let polling=false;
 function startTimer(){clearInterval(timer);timer=setInterval(async()=>{
@@ -56,7 +63,7 @@ function startTimer(){clearInterval(timer);timer=setInterval(async()=>{
  polling=true;
  try{
    const before=JSON.stringify([lobbies,teams,[...boards].map(([id,b])=>[id,b.data])]);await refresh();
-   if(busy||before===JSON.stringify([lobbies,teams,[...boards].map(([id,b])=>[id,b.data])]))return;
+   if(busy||before===JSON.stringify([lobbies,teams,[...boards].map(([id,b])=>[id,b.data])])&&renderedFresh===fresh())return;
    const input=document.activeElement,form=input?.closest('.game-answer');
    const draft=form?{visit:form.dataset.visit,index:form.dataset.index,value:input.value,start:input.selectionStart,end:input.selectionEnd}:null;
    render();
@@ -64,7 +71,18 @@ function startTimer(){clearInterval(timer);timer=setInterval(async()=>{
      if(next){next.value=draft.value;next.focus({preventScroll:true});next.setSelectionRange(draft.start,draft.end)}}
  }catch{/* user can refresh manually if session expired */}finally{polling=false}
 },5000)}
-document.querySelector('#signout').addEventListener('click',()=>run(async()=>{clearInterval(timer);await api.signOut();user=null;teams=[];lobbies=[];boards.clear();selection=null;notice='';error=false}));
+// Hide any previously rendered clue even if the network request is hanging.
+setInterval(()=>{if(user&&!document.hidden&&renderedFresh!==fresh())render()},1000);
+window.addEventListener('offline',()=>{lastSync=0;refreshGeneration++;if(user)render()});
+async function reconnect(){
+ if(!user||busy||document.hidden)return;
+ lastSync=0;render();
+ try{await refresh();if(user&&!busy)render()}catch{/* safety screen stays in place */}
+}
+window.addEventListener('online',reconnect);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&user)reconnect()});
+
+document.querySelector('#signout').addEventListener('click',()=>run(async()=>{clearInterval(timer);refreshGeneration++;lastSync=0;await api.signOut();user=null;teams=[];lobbies=[];boards.clear();selection=null;notice='';error=false}));
 document.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b)return;let a=b.dataset.action;
  if(a==='standings-close'){boards.delete(b.dataset.id);render();return}
  if(a==='standings-open'||a==='standings-refresh'){
@@ -73,10 +91,11 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-action]');
    run(async()=>{boards.set(id,{data:await api.readLeaderboard(id),checked:Date.now()});notice='';error=false});return;
  }
  if(a==='gps'){
+  if(!fresh()){render();return;}
   const t=teams.find(x=>x.event_id===b.dataset.id);
   if(!t?.game?.visit_id)return;
   b.disabled=true;b.textContent='Getting your location…';
-  run(async()=>{const device=deviceId();const position=await gpsPosition();await api.gameCheckIn(t.event_id,t.game.visit_id,position,device);await refresh();notice='Your GPS check-in is recorded. Stay with your team.';error=false});return;
+  run(async()=>{const device=deviceId();const position=await gpsPosition();if(!fresh()){await refresh();if(!fresh()||!teams.some(x=>x.event_id===t.event_id&&x.game?.visit_id===t.game.visit_id&&!x.game.paused&&!x.game.closed))throw Error('Your hunt status changed. Refresh and check in again.');}await api.gameCheckIn(t.event_id,t.game.visit_id,position,device);await refresh();notice='Your GPS check-in is recorded. Stay with your team.';error=false});return;
  }
  if(a==='refresh'){run(async()=>{await refresh();notice='Team details refreshed.';error=false});return}
  if(a==='create'||a==='join'){selection=b.dataset.id;actionMode=a;notice='';render();document.getElementById('team-form')?.scrollIntoView({block:'center'});return}
@@ -87,6 +106,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-action]');
 });
 document.addEventListener('submit',e=>{e.preventDefault();const data=Object.fromEntries(new FormData(e.target));
  if(e.target.classList.contains('game-answer')){
+ if(!fresh()){render();return;}
  const {event,visit,index}=e.target.dataset;
  run(async()=>{const r=await api.gameAnswer(event,visit,Number(index),data.answer);await refresh();notice=r.correct?'Correct! Your team has progressed.':'Not quite. Wait five seconds and try again.';error=!r.correct});return;
  }

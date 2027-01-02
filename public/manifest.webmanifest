@@ -1,0 +1,16 @@
+{
+  "id": "/play",
+  "name": "HuntLocal · Player HQ",
+  "short_name": "HuntLocal",
+  "description": "Community treasure hunts. Connection and GPS required.",
+  "start_url": "/play",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f6f7f0",
+  "theme_color": "#122d2a",
+  "lang": "en-GB",
+  "icons": [
+    {"src":"/icons/huntlocal-192.png","sizes":"192x192","type":"image/png","purpose":"any"},
+    {"src":"/icons/huntlocal-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}
+  ]
+}

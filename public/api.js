@@ -11,10 +11,14 @@ async function request(path,{method='GET',body,auth=true,prefer}={}){
   const headers={apikey:PUBLISHABLE_KEY,'Content-Type':'application/json'};
   if(auth){await renewSession();if(!token)throw Error('Sign in first.');headers.Authorization='Bearer '+token}
   if(prefer)headers.Prefer=prefer;
-  const response=await fetch(SUPABASE_URL+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body)});
-  let data;try{data=await response.json()}catch{data=null}
-  if(!response.ok)throw Error(data?.msg||data?.message||data?.error_description||(response.status===401?'Session expired. Sign in again.':'Request failed ('+response.status+').'));
-  return data;
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);
+  try{
+    const response=await fetch(SUPABASE_URL+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),signal:controller.signal,cache:'no-store'});
+    let data;try{data=await response.json()}catch(e){if(e.name==='AbortError')throw e;data=null}
+    if(!response.ok)throw Error(data?.msg||data?.message||data?.error_description||(response.status===401?'Session expired. Sign in again.':'Request failed ('+response.status+').'));
+    return data;
+  }catch(e){if(e.name==='AbortError')throw Error('Connection timed out. Refresh your status before retrying.');throw e}
+  finally{clearTimeout(timeout)}
 }
 export async function signIn(email,password){
   const d=await request('/auth/v1/token?grant_type=password',{method:'POST',auth:false,body:{email,password}});

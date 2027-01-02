@@ -1,4 +1,4 @@
-# HuntLocal — Treasure Hunt v0.5
+# HuntLocal — Treasure Hunt v0.7
 
 A reusable community competition platform, starting in Bangor. The first live Supabase foundation and organiser event editor are implemented. A draft can be saved without GPS/challenge settings complete; it cannot launch a real competition.
 
@@ -47,3 +47,11 @@ The map uses Leaflet 1.9.4 with integrity-pinned CDN assets and OpenStreetMap's 
 
 ### Deployment verification
 The production build runs the local unit tests and performs one forward-geocoding smoke check against the public Bangor Castle landmark when a Geoapify key has Builds scope. The generated `/geocoding-status.json` reports the provider's build-time status and timestamp only. It never publishes the key, raw provider output or a player's location. The check does not gate the map or prevent a deploy during a provider outage. A valid result verifies the credential and provider connection at build time; the organiser-authenticated runtime search remains independently protected.
+
+
+## v0.6–0.7 — practice leaderboard and organiser control room
+- Event participants can request a live, participant-only leaderboard showing the top 50 and their own team; team names, progress and server finish time are visible, but other teams' current checkpoints, clues, accepted answers, coordinates, flags and member data are not. Rankings use absolute server finish timestamps; identical timestamps share a place. Elapsed time is wall-clock time including pauses.
+- From a started event choose **Open control room**. The organiser sees assigned load versus preferred capacity, fresh check-in counts, team progress, finish order, wrong attempts and flagged teams. Assigned load is not a live count of people physically present. Refreshes every ten seconds while the control room is visible and a team evidence panel is not open.
+- View a team's latest accepted GPS readings (distance and accuracy, time and travel flag); review flags manually. Ending is permanent; unfinished teams become incomplete and cannot continue. Only after ending may an organiser record cleared, excluded or needs-review decisions with an append-only reason/time audit. Flagged or manually pending finishers must be resolved before practice results can be published; publication freezes decisions. No money or prize payouts.
+- Browser GPS and browser IDs remain spoofable. Flags alone are not disqualification evidence; the logged reading is the latest accepted sample and flag persists. Inspect physical conditions and review with a human organiser. Tests in `tests/competition_control.sql` use synthetic, rollback-only data and verify the entire game plus access, ranks/ties, close, review and final publication.
+- The local editor also offers a clearly marked fictional control room preview; it never changes an actual event.

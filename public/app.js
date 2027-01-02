@@ -1,4 +1,5 @@
 import * as api from './api.js';
+import {controlRoom,demoControl,demoEvidence} from './control.js';
 import {openCheckpointMap} from './checkpoint-map.js';
 import {occurrenceDates,newChallenge,newCheckpoint,copyPlan,validateDraft,missingItems,uid} from './model.js';
 const app=document.querySelector('#app');
@@ -8,6 +9,7 @@ const fmt=d=>new Date(d+'T12:00:00Z').toLocaleDateString('en-GB',{weekday:'short
 const money=p=>new Intl.NumberFormat('en-GB',{style:'currency',currency:'GBP'}).format(Number(p)/100);
 const frequency=s=>({once:'One-off',weekly:'Weekly',monthly:'Monthly',custom:'Every '+s.interval_days+' days'}[s.recurrence]);
 let mode='login', screen='calendar', series=[],events=[],editing=null,notice='',error=false,dirty=false,busy=false,filter='all',practice=null,practiceLoaded=false;
+let controlData=null,controlEvidence=null,controlFilter='all',controlPolling=false;
 const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Europe/London'});
 function banner(){return notice?'<div role="status" class="notice '+(error?'err':'')+'">'+esc(notice)+'</div>':''}
 function tell(msg,isError=false){notice=msg;error=isError;render()}
@@ -43,10 +45,10 @@ function checkpoint(p,i){
   return '<article class="checkpoint"><div class="edit-head"><h3>Checkpoint '+(i+1)+'</h3><button type="button" class="btn danger small-btn" data-action="remove-point" data-i="'+i+'">Remove</button></div><div class="form">'+pInput('Location name',i,'name',p.name,'placeholder="Landmark or business" maxlength="100" required')+pInput('Address / location notes',i,'address',p.address,'placeholder="Public access and safe approach"')+pText('Destination clue',i,'clue',p.clue)+'<div class="input-2">'+pInput('Latitude',i,'latitude',p.latitude,'type="number" step="any" min="-90" max="90" placeholder="Optional during drafting"')+pInput('Longitude',i,'longitude',p.longitude,'type="number" step="any" min="-180" max="180" placeholder="Optional during drafting"')+pInput('Check-in radius (metres)',i,'radius',p.radius,'type="number" min="10" max="200" required')+pInput('Preferred capacity (teams)',i,'capacity',p.capacity,'type="number" min="1" max="1000" required')+'</div><div class="actions checkpoint-map-actions"><button type="button" class="btn primary small-btn" data-action="checkpoint-map" data-i="'+i+'">Search / choose on map</button><button type="button" class="btn secondary small-btn" data-action="capture-gps" data-i="'+i+'">Use my current location</button></div><p class="small muted">Only use this while standing in the intended safe public checkpoint. Confirm the captured location before saving.</p><div class="divider"><b>Arrival challenges</b><p class="small muted">Players will only see these after all team members have verified their arrival.</p>'+p.challenges.map((c,j)=>challenge(c,i,j)).join('')+'<button type="button" class="btn secondary small-btn" data-action="add-challenge" data-i="'+i+'" style="margin-top:12px">Add challenge</button></div></div></article>';
 }
 function practicePanel(){
-  if(mode!=='live')return '<section class="card"><h2>Practice registration</h2><p class="small muted">Sign in to the connected organiser workspace to open a real test lobby.</p></section>';
+  if(mode!=='live')return '<section class="card"><h2>Practice registration</h2><p class="small muted">Sign in to the connected organiser workspace to open a real test lobby.</p><button class="btn secondary small-btn" data-action="monitor-open">Preview control room</button></section>';
   const l=practice?.lobby,teams=practice?.teams||[],game=practice?.game;
   if(!practiceLoaded)return '<section class="card"><h2>Practice registration</h2><p class="small muted">Loading registration status…</p><button class="btn secondary small-btn" data-action="practice-refresh">Refresh</button></section>';
-  return '<section class="card"><h2>Practice registration</h2><p class="small muted">Open a free test lobby using this event’s saved date, team limits and public title. Locations, clues, answers and prize details stay private.</p>'+(l?'<div class="chiprow"><span class="tag '+(l.state==='registration'?'':'neutral')+'">'+(l.state==='registration'?'Registration open':'Registration closed')+'</span><span class="tag neutral">'+teams.length+' / '+l.max_teams+' teams</span></div><p class="small muted">'+l.min_players+'–'+l.max_players+' players per team · '+teams.filter(t=>t.locked).length+' locked rosters</p>'+(l.source_revision!==editing.revision?'<div class="banner">Lobby rules were copied from an earlier draft revision and remain unchanged for fairness.</div>':'')+teams.map(t=>'<div class="list-row"><div><b>'+esc(t.name)+'</b><span class="small muted">'+t.members+' players</span></div><span class="tag '+(t.locked?'':'neutral')+'">'+(t.locked?'Ready':'Forming')+'</span></div>').join(''):'<p class="muted small">No practice lobby has been opened.</p>')+'<div class="actions">'+(!game?'<button class="btn '+(l?.state==='registration'?'secondary':'primary')+' small-btn" data-action="'+(l?.state==='registration'?'practice-close':'practice-open')+'">'+(l?.state==='registration'?'Close registration':l?'Reopen registration':'Open practice lobby')+'</button>':'')+'<button class="btn secondary small-btn" data-action="practice-refresh">Refresh</button></div><p><a href="play.html">Open player HQ</a></p>'+(!game?(l?'<div class="divider"><h3>Start free practice</h3><p class="small muted">Only locked teams are admitted. The saved route is frozen at start. Text and observation challenges only; no cash prizes.</p><button class="btn primary" data-action="practice-start" '+(!teams.some(t=>t.locked)||dirty?'disabled':'')+'>Start practice hunt</button></div>':''):'<div class="divider"><h3>'+(game.paused?'Practice hunt paused':'Practice hunt started')+'</h3><button class="btn '+(game.paused?'primary':'danger')+' small-btn" data-action="'+(game.paused?'practice-resume':'practice-pause')+'">'+(game.paused?'Resume practice hunt':'Pause practice hunt')+'</button><p><b>'+game.finished+' / '+game.teams+'</b> teams finished · '+game.flagged_checkins+' flagged check-ins</p><p class="small muted">Frozen draft revision '+game.revision+'. Assigned teams include those travelling to each location; capacity is preferred, not an enforced crowd limit.</p>'+game.points.map(p=>'<div class="list-row"><div><b>'+esc(p.name)+'</b><span class="small muted">'+p.active+' assigned / '+p.capacity+' preferred</span></div><span class="tag '+(p.active>p.capacity?'warn':'neutral')+'">'+p.active+'</span></div>').join('')+'</div>')+'</section>';
+  return '<section class="card"><h2>Practice registration</h2><p class="small muted">Open a free test lobby using this event’s saved date, team limits and public title. Locations, clues, answers and prize details stay private.</p>'+(l?'<div class="chiprow"><span class="tag '+(l.state==='registration'?'':'neutral')+'">'+(l.state==='registration'?'Registration open':'Registration closed')+'</span><span class="tag neutral">'+teams.length+' / '+l.max_teams+' teams</span></div><p class="small muted">'+l.min_players+'–'+l.max_players+' players per team · '+teams.filter(t=>t.locked).length+' locked rosters</p>'+(l.source_revision!==editing.revision?'<div class="banner">Lobby rules were copied from an earlier draft revision and remain unchanged for fairness.</div>':'')+teams.map(t=>'<div class="list-row"><div><b>'+esc(t.name)+'</b><span class="small muted">'+t.members+' players</span></div><span class="tag '+(t.locked?'':'neutral')+'">'+(t.locked?'Ready':'Forming')+'</span></div>').join(''):'<p class="muted small">No practice lobby has been opened.</p>')+'<div class="actions">'+(!game?'<button class="btn '+(l?.state==='registration'?'secondary':'primary')+' small-btn" data-action="'+(l?.state==='registration'?'practice-close':'practice-open')+'">'+(l?.state==='registration'?'Close registration':l?'Reopen registration':'Open practice lobby')+'</button>':'')+'<button class="btn secondary small-btn" data-action="practice-refresh">Refresh</button></div><p><a href="play.html">Open player HQ</a></p>'+(!game?(l?'<div class="divider"><h3>Start free practice</h3><p class="small muted">Only locked teams are admitted. The saved route is frozen at start. Text and observation challenges only; no cash prizes.</p><button class="btn primary" data-action="practice-start" '+(!teams.some(t=>t.locked)||dirty?'disabled':'')+'>Start practice hunt</button></div>':''):'<div class="divider"><h3>'+(game.published?'Practice results published':game.closed?'Practice hunt ended':game.paused?'Practice hunt paused':'Practice hunt started')+'</h3><p><b>'+game.finished+' / '+game.teams+'</b> teams finished · '+game.flagged_checkins+' flagged check-ins</p><p class="small muted">Frozen draft revision '+game.revision+'. Monitor checkpoint load, standings and review evidence in the control room.</p><button class="btn primary" data-action="monitor-open">Open control room</button></div>')+'</section>';
 }
 function editor(){
   const d=editing,issues=missingItems(d);
@@ -55,7 +57,7 @@ function editor(){
 function render(){
  document.getElementById('auth-nav').classList.toggle('hidden',mode==='login');
  document.getElementById('auth-nav').textContent=mode==='local'?'Exit demo':'Sign out';
- app.innerHTML= (mode==='local'?'<div class="banner">LOCAL EDITOR DEMO · temporary example data only</div>':mode==='live'?'<div class="banner">PRIVATE ORGANISER · Supabase connected · free practice only</div>':'')+(mode==='login'?login():screen==='series'?seriesForm():screen==='editor'?editor():calendar());
+ app.innerHTML= (mode==='local'?'<div class="banner">LOCAL EDITOR DEMO · temporary example data only</div>':mode==='live'?'<div class="banner">PRIVATE ORGANISER · Supabase connected · free practice only</div>':'')+(mode==='login'?login():screen==='series'?seriesForm():screen==='editor'?editor():screen==='monitor'?banner()+controlRoom({data:controlData,event:editing,evidence:controlEvidence,filter:controlFilter,demo:mode==='local'}):calendar());
 }
 async function run(fn){if(busy)return;busy=true;try{await fn()}catch(e){notice=e.message||'Something went wrong.';error=true}finally{busy=false;render()}}
 document.getElementById('home-nav').addEventListener('click',()=>mode==='login'?render():setScreen('calendar'));
@@ -68,6 +70,7 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',e=>{
  const el=e.target;if(el.id==='filter'){filter=el.value;render()}
+ if(el.id==='monitor-filter'){controlFilter=el.value;render()}
  if(el.id==='recurrence'){document.getElementById('repeat-count').classList.toggle('hidden',el.value==='once');document.getElementById('custom-interval').classList.toggle('hidden',el.value!=='custom')}
  if(el.dataset.key==='type'&&el.dataset.c!==undefined){const c=editing.checkpoints[Number(el.dataset.p)].challenges[Number(el.dataset.c)];c.type=el.value;c.answer='';c.instructions='';dirty=true;render()}
 });
@@ -77,6 +80,40 @@ document.addEventListener('click',e=>{
  if(action==='calendar'){setScreen('calendar');return}
  if(action==='new-series'){setScreen('series');return}
  if(action==='edit'){editing=structuredClone(events.find(d=>d.id===button.dataset.id));screen='editor';dirty=false;notice='';practice=null;practiceLoaded=mode!=='live';render();window.scrollTo({top:0});if(mode==='live')run(async()=>{practice=await api.readPracticeSummary(editing.id);practiceLoaded=true});return}
+ if(action==='monitor-open'&&editing&&screen==='editor'){
+   if(busy)return;
+   if(dirty&&!confirm('Leave the editor without saving these draft edits? The control room uses the frozen event route.'))return;
+   if(dirty){editing=structuredClone(events.find(d=>d.id===editing.id));dirty=false}
+   screen='monitor';controlData=null;controlEvidence=null;controlFilter='all';notice='';error=false;render();window.scrollTo({top:0});
+   if(mode==='local'){controlData=demoControl();render()}else run(async()=>{controlData=await api.readGameControl(editing.id)});
+   return;
+ }
+ if(screen==='monitor'&&editing){
+   if(action==='monitor-back'){screen='editor';controlEvidence=null;notice='';render();if(mode==='live')run(async()=>{practice=await api.readPracticeSummary(editing.id);practiceLoaded=true});return}
+   if(action==='monitor-evidence-close'){controlEvidence=null;render();return}
+   if(action==='monitor-team'){
+     const team=controlData?.teams?.find(t=>t.team_id===button.dataset.id);
+     if(!team)return;
+     if(mode==='local'){controlEvidence=demoEvidence(team);render();document.querySelector('.evidence-panel')?.scrollIntoView({block:'start'});return}
+     run(async()=>{controlEvidence=await api.readTeamEvidence(editing.id,team.team_id)}).then(()=>document.querySelector('.evidence-panel')?.scrollIntoView({block:'start'}));return;
+   }
+   if(mode==='local'||busy)return;
+   if(action==='monitor-refresh'){run(async()=>{controlData=await api.readGameControl(editing.id);if(controlEvidence)controlEvidence=await api.readTeamEvidence(editing.id,controlEvidence.team_id);notice='Control room refreshed.';error=false});return}
+   if(action==='monitor-pause'&&!confirm('Pause the hunt immediately? All teams must stop travelling until you resume.'))return;
+   if(action==='monitor-resume'&&!confirm('Resume now? All teams require fresh GPS check-ins.'))return;
+   if(action==='monitor-stop'&&!confirm('End this practice hunt permanently? Unfinished teams cannot continue. You can review finishing teams before publishing.'))return;
+   if(action==='monitor-publish'&&!confirm('Publish and lock these practice results? The standings will become final for event participants. No prizes will be paid.'))return;
+   if(['monitor-pause','monitor-resume','monitor-stop','monitor-publish'].includes(action)){
+     run(async()=>{const id=editing.id;
+       if(action==='monitor-stop')await api.closePracticeGame(id);
+       else if(action==='monitor-publish')await api.publishPracticeResults(id);
+       else await api.pausePracticeGame(id,action==='monitor-pause');
+       controlData=await api.readGameControl(id);if(controlEvidence)controlEvidence=await api.readTeamEvidence(id,controlEvidence.team_id);
+       notice=action==='monitor-stop'?'Hunt ended. Review unresolved finishers before publication.':action==='monitor-publish'?'Practice results published and locked.':action==='monitor-pause'?'Hunt paused.':'Hunt resumed.';error=false;
+     });return;
+   }
+   return;
+ }
  if(!editing||screen!=='editor')return;
  if(['practice-open','practice-close','practice-refresh','practice-start','practice-pause','practice-resume'].includes(action)){
    if(mode!=='live')return;
@@ -124,6 +161,12 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('submit',e=>{
  e.preventDefault();const f=new FormData(e.target),data=Object.fromEntries(f);
+ if(e.target.id==='review-team-form'){
+   if(mode!=='live'||screen!=='monitor'||busy||!controlEvidence)return;
+   const id=editing.id,team=e.target.dataset.team;
+   if(!confirm('Record this private result decision? It will be retained in the audit history.'))return;
+   run(async()=>{await api.reviewPracticeTeam(id,team,data.decision,data.reason);controlData=await api.readGameControl(id);controlEvidence=await api.readTeamEvidence(id,team);notice='Review decision recorded.';error=false});return;
+ }
  if(e.target.id==='login-form'){
    const signingUp=e.submitter?.name==='signup';run(async()=>{if(signingUp){await api.signUp(data.email,data.password);notice='Account request submitted. Confirm your email if instructed; ask the owner to grant organiser access.';error=false}else{await api.signIn(data.email,data.password);mode='live';screen='calendar';notice='';error=false;await refresh()}});return
  }
@@ -136,5 +179,10 @@ document.addEventListener('submit',e=>{
    run(async()=>{const saved=mode==='live'?await api.saveEvent(editing):{...structuredClone(editing),revision:editing.revision+1};events=events.map(x=>x.id===saved.id?saved:x);editing=structuredClone(saved);dirty=false;notice='Saved this event only. Other dates are unchanged.';error=false});return
  }
 });
+setInterval(async()=>{
+ if(mode!=='live'||screen!=='monitor'||!editing||busy||controlPolling||controlEvidence||document.hidden||controlData?.published_at)return;
+ controlPolling=true;const id=editing.id;
+ try{const next=await api.readGameControl(id);if(screen==='monitor'&&editing?.id===id&&!busy&&!controlEvidence&&JSON.stringify(next)!==JSON.stringify(controlData)){controlData=next;render()}}catch{}finally{controlPolling=false}
+},10000);
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
 render();

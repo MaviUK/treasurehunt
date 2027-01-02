@@ -29,3 +29,22 @@
 .map-result:hover,.map-result:focus-visible{border-color:#087c52;background:#ecf6eb}
 .checkpoint-map-dialog .leaflet-control-attribution{font-size:10px}
 @media(max-width:480px){.checkpoint-map-dialog{width:calc(100vw - 12px);max-height:calc(100dvh - 12px);border-radius:12px}.map-dialog-head,.map-dialog-body,.map-dialog-footer{padding:12px}.map-coordinates{grid-template-columns:1fr 1fr}.map-coordinates .field:last-child{grid-column:1/-1}.map-dialog-footer .btn{flex:1}.map-search-actions .btn{flex:1}}
+
+/* Competition control room and participant standings. */
+.control-status{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px}
+.control-status h2{margin:.3rem 0}.control-status p{margin:0}
+.control-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.control-stat{display:flex;flex-direction:column;gap:6px;min-width:0}.control-stat strong{font-size:clamp(1.7rem,3vw,2.4rem);font-weight:800;line-height:1.2}
+.load-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.load-card{border:1px solid #d4dfcf;border-radius:12px;background:#f7faf2;padding:14px;min-width:0}
+.load-card b{overflow-wrap:anywhere}.load-number{margin:.7rem 0;display:flex;align-items:baseline;gap:4px}.load-number strong{font-size:1.7rem}.load-number span{color:#566c60;font-size:.85rem}
+.load-track{height:9px;border-radius:10px;background:#e1e8da;overflow:hidden}.load-track span{height:100%;display:block;background:#22724c;border-radius:10px}.load-track.over span{background:#b4512c}
+.control-team-list{display:grid;gap:8px}.control-team{display:grid;grid-template-columns:55px minmax(0,1fr) minmax(130px,180px) auto;gap:12px;align-items:center;border:1px solid #dce4d7;background:#fffefa;border-radius:12px;padding:12px}
+.control-rank,.standing-rank{font-weight:800;font-size:1.1rem;font-variant-numeric:tabular-nums;color:#2c6247;text-align:center}
+.control-team-main,.control-team-time{display:grid;gap:5px;min-width:0}.control-team-main b{overflow-wrap:anywhere}.control-team-time{justify-items:start}
+.control-filter{min-width:145px;max-width:210px}
+.evidence-visit{border:1px solid #dce4d7;border-radius:10px;padding:12px;margin-top:8px}.evidence-visit summary{display:flex;justify-content:space-between;align-items:center;gap:10px;cursor:pointer}.evidence-visit summary::before{content:'▸';color:#436454;font-weight:bold}.evidence-visit[open] summary::before{content:'▾'}
+.evidence-visit summary>span:first-child{flex:1}.evidence-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(110px,1fr) auto;gap:10px;align-items:center;border-top:1px solid #dce4d7;padding:10px 0}.evidence-row div{display:grid;gap:4px}.audit-entry{padding:10px 0;border-bottom:1px solid #dce4d7}.audit-entry p{white-space:pre-wrap;overflow-wrap:anywhere;margin:.4rem 0}
+.standings-list{display:grid;gap:5px;max-height:420px;overflow:auto;padding:2px}.standing-row{display:grid;grid-template-columns:38px minmax(0,1fr) auto;align-items:center;gap:8px;padding:9px 8px;border:1px solid #dbe4d4;border-radius:8px;background:#fffefa;font-size:.9rem}.standing-row.self{background:#eaf4dc;border-color:#8dad77}.standing-row>div{display:grid;gap:3px;min-width:0}.standing-row b{overflow-wrap:anywhere}.standing-row>b{font-variant-numeric:tabular-nums;font-size:.82rem}.player-standings h3{margin:.25rem 0}
+@media(max-width:760px){.control-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.control-team{grid-template-columns:40px minmax(0,1fr) auto;gap:8px}.control-team-time{grid-column:2;grid-row:2;display:flex;flex-wrap:wrap;align-items:center;gap:6px}.control-team>.btn{grid-column:3;grid-row:1 / span 2}.control-filter{min-width:110px}.control-team .tag{white-space:normal}}
+@media(max-width:460px){.control-team{grid-template-columns:32px minmax(0,1fr);padding:10px}.control-team-time{grid-column:2;grid-row:auto}.control-team>.btn{grid-column:2;grid-row:auto;justify-self:start}.evidence-row{grid-template-columns:1fr 1fr}.evidence-row>.tag{grid-column:1/-1;justify-self:start}.standing-row{grid-template-columns:31px minmax(0,1fr) auto;font-size:.82rem}}

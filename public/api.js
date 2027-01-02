@@ -81,3 +81,10 @@ export async function searchCheckpointAddress(query,town){
   if(!res.ok)throw Error(data?.error||(res.status===429?'Too many searches. Wait a minute and try again.':'Address search is unavailable. Use the map or try again.'));
   return data.results||[];
 }
+
+export const readLeaderboard=eventId=>rpc('hunt_leaderboard',{p_event_id:eventId});
+export const readGameControl=eventId=>rpc('hunt_game_control',{p_event_id:eventId});
+export const readTeamEvidence=(eventId,teamId)=>rpc('hunt_team_evidence',{p_event_id:eventId,p_team_id:teamId});
+export const closePracticeGame=eventId=>rpc('hunt_close_game',{p_event_id:eventId});
+export const reviewPracticeTeam=(eventId,teamId,decision,reason)=>rpc('hunt_review_team',{p_event_id:eventId,p_team_id:teamId,p_decision:decision,p_reason:reason});
+export const publishPracticeResults=eventId=>rpc('hunt_publish_results',{p_event_id:eventId});

@@ -1,4 +1,6 @@
 import * as api from './api.js';
+import {normalizeMarkerCode} from './marker-code.js';
+import {openMarkerScanner} from './marker-scan.js';
 import {playerStandings} from './control.js';
 import {stateIsFresh} from './connection.js';
 const app=document.querySelector('#player-app');
@@ -33,7 +35,7 @@ function gameCard(t){
  if(g.closed&&!g.finished)return '<section class="game-box"><div class="eyebrow">Practice ended</div><h2>Practice ended</h2><p>You completed '+g.completed+' / '+g.total+' checkpoints. '+(g.published?'Practice results have been published.':'The organiser is reviewing results.')+' Do not continue to checkpoints.</p></section>';
  if(g.paused&&!g.finished)return '<section class="game-box"><div class="eyebrow">Practice paused</div><h2>Stop and stay safe.</h2><p>The organiser has temporarily paused the hunt. Do not continue travelling to checkpoints. Wait for the organiser to resume. Everyone will need a fresh check-in.</p></section>';
  if(g.finished)return '<section class="game-box"><div class="eyebrow">Hunt complete</div><h2>All '+g.total+' checkpoints found!</h2><p class="muted small">Practice finish recorded at '+esc(new Date(g.finished_at).toLocaleString('en-GB',{timeZone:'Europe/London'}))+' UK time. No cash prizes. '+(g.published?'Final practice results are ready.':'Finish position remains provisional until organiser review.')+'</p></section>';
- return '<section class="game-box"><div class="edit-head"><span class="eyebrow">Current clue</span><span class="tag">'+g.completed+' / '+g.total+' complete</span></div><h2>Checkpoint '+(g.completed+1)+'</h2><p class="clue-copy">'+esc(g.clue)+'</p><div class="progress light"><div style="width:'+100*g.completed/g.total+'%"></div></div><h3>Team check-in</h3><p><b>'+g.checked+' / '+g.required+'</b> players checked in within the last two minutes.</p><p class="small muted">'+(g.self_checked?'Your check-in is currently valid.':'Your check-in is needed.')+' Everyone must use their own phone and be inside the checkpoint. Stay together while answering.</p><button class="btn primary" data-action="gps" data-id="'+t.event_id+'">'+(g.self_checked?'Refresh my GPS check-in':'Check in with GPS')+'</button>'+(g.challenge?'<div class="divider"><span class="eyebrow">Challenge '+(g.index+1)+' of '+g.challenge_count+'</span><h3>'+esc(g.challenge.prompt)+'</h3><p class="muted small">'+esc(g.challenge.instructions)+'</p><form class="form game-answer" data-event="'+t.event_id+'" data-visit="'+g.visit_id+'" data-index="'+g.index+'"><label class="field">Your answer<input name="answer" required maxlength="500" autocomplete="off"></label><button class="btn primary">Submit answer</button></form></div>':'<p class="small muted">The challenge unlocks when everyone has checked in. Check-ins expire after two minutes.</p>')+'</section>';
+ return '<section class="game-box"><div class="edit-head"><span class="eyebrow">Current clue</span><span class="tag">'+g.completed+' / '+g.total+' complete</span></div><h2>Checkpoint '+(g.completed+1)+'</h2><p class="clue-copy">'+esc(g.clue)+'</p><div class="progress light"><div style="width:'+100*g.completed/g.total+'%"></div></div><h3>Team check-in</h3><p><b>'+g.checked+' / '+g.required+'</b> players checked in within the last two minutes.</p><p class="small muted">'+(g.self_checked?'Your check-in is currently valid.':'Your check-in is needed.')+' Everyone must use their own phone and be inside the checkpoint. Stay together while answering.</p><button class="btn primary" data-action="gps" data-id="'+t.event_id+'">'+(g.self_checked?'Refresh my GPS check-in':'Check in with GPS')+'</button>'+(g.challenge?'<div class="divider"><span class="eyebrow">Challenge '+(g.index+1)+' of '+g.challenge_count+'</span><h3>'+esc(g.challenge.prompt)+'</h3><p class="muted small">'+esc(g.challenge.instructions)+'</p><form class="form game-answer" data-event="'+t.event_id+'" data-visit="'+g.visit_id+'" data-index="'+g.index+'">'+(g.challenge.type==='qr'?'<p class="small muted">Scan the physical marker while your whole team is together, or type its printed code. QR codes cannot replace GPS check-ins.</p>'+(globalThis.BarcodeDetector&&navigator.mediaDevices?.getUserMedia?'<button type="button" class="btn secondary" data-action="scan-marker" data-id="'+esc(t.event_id)+'">Scan QR with camera</button>':'')+'<label class="field">Printed marker code<input name="answer" required maxlength="80" autocapitalize="characters" spellcheck="false" autocomplete="off" placeholder="HL-…"></label><button class="btn primary">Verify marker</button>':'<label class="field">Your answer<input name="answer" required maxlength="500" autocomplete="off"></label><button class="btn primary">Submit answer</button>')+'</form></div>':'<p class="small muted">The challenge unlocks when everyone has checked in. Check-ins expire after two minutes.</p>')+'</section>';
 }
 function deviceId(){
  const key='huntlocal-practice-browser-id';
@@ -90,6 +92,18 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-action]');
    if(!boards.has(id))boards.set(id,{data:null,checked:0});
    run(async()=>{boards.set(id,{data:await api.readLeaderboard(id),checked:Date.now()});notice='';error=false});return;
  }
+ if(a==='scan-marker'){
+   const t=teams.find(x=>x.event_id===b.dataset.id),g=t?.game;
+   if(busy||!fresh()||g?.challenge?.type!=='qr')return;
+   const id=t.event_id,visit=g.visit_id,index=g.index;
+   const isCurrent=()=>!!(user&&fresh()&&teams.some(x=>x.event_id===id&&x.game?.visit_id===visit&&x.game?.index===index&&x.game?.challenge?.type==='qr'));
+   openMarkerScanner({isCurrent,onResult:code=>{
+     if(!isCurrent())return;
+     const form=[...document.querySelectorAll('.game-answer')].find(f=>f.dataset.event===id&&f.dataset.visit===visit&&Number(f.dataset.index)===index);
+     if(form){form.elements.answer.value=code;form.elements.answer.focus({preventScroll:true});}
+   }}).catch(e=>{notice=e.message;error=true;render()});
+   return;
+ }
  if(a==='gps'){
   if(!fresh()){render();return;}
   const t=teams.find(x=>x.event_id===b.dataset.id);
@@ -108,7 +122,10 @@ document.addEventListener('submit',e=>{e.preventDefault();const data=Object.from
  if(e.target.classList.contains('game-answer')){
  if(!fresh()){render();return;}
  const {event,visit,index}=e.target.dataset;
- run(async()=>{const r=await api.gameAnswer(event,visit,Number(index),data.answer);await refresh();notice=r.correct?'Correct! Your team has progressed.':'Not quite. Wait five seconds and try again.';error=!r.correct});return;
+ const marker=teams.find(t=>t.event_id===event)?.game?.challenge?.type==='qr';
+ const answer=marker?normalizeMarkerCode(data.answer):data.answer;
+ if(marker&&!answer){notice='Enter a complete HuntLocal marker code or scan the printed QR.';error=true;render();return}
+ run(async()=>{const r=await api.gameAnswer(event,visit,Number(index),answer);await refresh();notice=r.correct?'Correct! Your team has progressed.':'Not quite. Wait five seconds and try again.';error=!r.correct});return;
  }
  if(e.target.id==='login-form'){const signup=e.submitter?.name==='signup';run(async()=>{if(signup){await api.signUp(data.email,data.password);notice='Account request submitted. Confirm your email if required, then sign in here.';error=false}else{const signed=await api.signInPlayer(data.email,data.password);await refresh();user=signed;notice='';error=false;startTimer()}});return}
  if(e.target.id==='team-form'){run(async()=>{if(actionMode==='create')await api.createPracticeTeam(selection,data.name,data.nickname);else await api.joinPracticeTeam(selection,data.code,data.nickname);selection=null;await refresh();notice='Team membership saved.';error=false})}

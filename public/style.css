@@ -53,3 +53,8 @@
 .install-guide{max-width:560px;width:100%}
 .install-guide[hidden]{display:none}
 .connection-warning{border:2px solid #c26b32;background:#fff8ed}
+.marker-editor{background:var(--paper);padding:12px;border-radius:12px;border:1px solid var(--line)}.marker-editor input,.marker-text{font-family:ui-monospace,monospace;letter-spacing:.04em}
+.marker-sheet,.scanner-dialog{width:min(760px,calc(100% - 24px));max-height:90vh;overflow:auto;border:1px solid var(--line);border-radius:16px;padding:20px;color:var(--ink);background:white}.marker-sheet::backdrop,.scanner-dialog::backdrop{background:#122d2aa8}
+.marker-sheet-toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.marker-sheet-toolbar h2{margin-right:auto}
+.marker-page{text-align:center;border:2px dashed #122d2a;padding:24px;margin:16px 0;background:white;color:black;break-inside:avoid}.marker-page h2,.marker-page h3{margin:8px 0}.marker-brand{font-weight:800;text-transform:uppercase;letter-spacing:.05em}.marker-canvas{width:min(100%,300px);height:auto;image-rendering:pixelated}.marker-text{font-size:1rem;font-weight:800;overflow-wrap:anywhere}.scanner-dialog video{width:100%;max-height:60vh;background:#122d2a;border-radius:12px;object-fit:contain}
+@media print{body:has(#marker-sheet[open])>*:not(#marker-sheet){display:none!important}#marker-sheet[open]{position:static;inset:auto;margin:0;border:0;border-radius:0;width:100%;max-width:none;max-height:none;overflow:visible;padding:0}#marker-sheet::backdrop{display:none}.marker-sheet-toolbar,.marker-sheet-note{display:none}.marker-page{margin:0;break-after:page;page-break-after:always}.marker-page:last-child{break-after:auto;page-break-after:auto}.marker-canvas{width:80mm}}

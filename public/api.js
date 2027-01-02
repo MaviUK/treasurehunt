@@ -95,3 +95,26 @@ export const publishPracticeResults=eventId=>rpc('hunt_publish_results',{p_event
 
 export const acknowledgePracticeRules=(eventId,version)=>rpc('hunt_acknowledge_rules',{p_event_id:eventId,p_rules_version:version});
 export const confirmPracticePreflight=(eventId,revision,checks)=>rpc('hunt_confirm_preflight',{p_event_id:eventId,p_revision:revision,p_safe_route:checks.safe_route,p_markers:checks.markers,p_briefed:checks.briefed});
+
+export const beginPhoto=(eventId,visitId,index)=>rpc('hunt_begin_photo',{p_event_id:eventId,p_visit_id:visitId,p_index:index});
+export const finishPhoto=(eventId,visitId,index,photoId)=>rpc('hunt_finish_photo',{p_event_id:eventId,p_visit_id:visitId,p_index:index,p_photo_id:photoId});
+export const reviewPhoto=(eventId,photoId,decision,reason)=>rpc('hunt_review_photo',{p_event_id:eventId,p_photo_id:photoId,p_decision:decision,p_reason:reason});
+export const photoCleanupList=eventId=>rpc('hunt_photo_cleanup_list',{p_event_id:eventId});
+const PHOTO_BUCKET='huntlocal-practice-photos';
+function storagePath(path){
+ if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jpg$/.test(path))throw Error('Invalid evidence path.');
+ return path.split('/').map(encodeURIComponent).join('/');
+}
+async function storageRequest(path,{method='GET',body,headers={},kind='json'}={}){
+ await renewSession();if(!token)throw Error('Sign in first.');
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),30000);
+ try{
+   const response=await fetch(SUPABASE_URL+'/storage/v1/object/'+path,{method,body,headers:{...headers,apikey:PUBLISHABLE_KEY,Authorization:'Bearer '+token},signal:controller.signal,cache:'no-store'});
+   if(!response.ok)throw Error('Private evidence storage request failed ('+response.status+'). Check your connection and current hunt status.');
+   return kind==='blob'?await response.blob():await response.json();
+ }catch(e){if(e.name==='AbortError')throw Error('Photo transfer timed out. Refresh or retry the previous upload before taking another photo.');throw e}
+ finally{clearTimeout(timeout)}
+}
+export const uploadPhoto=(path,blob)=>storageRequest(PHOTO_BUCKET+'/'+storagePath(path),{method:'POST',body:blob,headers:{'Content-Type':'image/jpeg','x-upsert':'false','Cache-Control':'no-store'}});
+export const readPhoto=path=>storageRequest('authenticated/'+PHOTO_BUCKET+'/'+storagePath(path),{kind:'blob'});
+export const removePhotos=paths=>storageRequest(PHOTO_BUCKET,{method:'DELETE',body:JSON.stringify({prefixes:paths.map(path=>{storagePath(path);return path})}),headers:{'Content-Type':'application/json'}});

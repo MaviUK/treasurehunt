@@ -41,7 +41,7 @@ export function missingItems(d){
     if(p.latitude===''||p.latitude===null||p.longitude===''||p.longitude===null)issues.push(label+': GPS coordinates missing');
     if(!p.clue.trim())issues.push(label+': destination clue missing');
     if(!p.challenges.length)issues.push(label+': add a challenge');
-    p.challenges.forEach(c=>{if(!c.prompt.trim())issues.push(label+': challenge prompt missing');if(c.type==='photo')issues.push(label+': photo verification is not enabled for practice');else if(c.type==='qr'&&!validMarkerCode(c.answer))issues.push(label+': generate a QR marker');else if(!c.answer.trim())issues.push(label+': private answer missing')});
+    p.challenges.forEach(c=>{if(!c.prompt.trim())issues.push(label+': challenge prompt missing');if(c.type==='qr'&&!validMarkerCode(c.answer))issues.push(label+': generate a QR marker');else if(c.type!=='photo'&&!c.answer.trim())issues.push(label+': private answer missing')});
     return issues;
   });
 }

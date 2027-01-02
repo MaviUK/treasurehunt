@@ -19,14 +19,14 @@ test('new event copies rotate every QR marker and preserve text answers',()=>{
  assert(validMarkerCode(copy.challenges[0].answer));
  assert.equal(copy.challenges[1].answer,'Blue');
 });
-test('draft readiness rejects malformed and duplicate markers and labels photo unsupported',()=>{
+test('draft readiness rejects malformed and duplicate markers and allows photo without a private answer',()=>{
  const p=newCheckpoint();p.name='Test';p.clue='Find example';p.latitude='54.6';p.longitude='-5.6';let c=p.challenges[0];c.type='qr';c.prompt='Scan';
  const d={title:'Test',town:'Bangor',event_date:'2027-01-09',start_time:'10:00',min_players:2,max_players:4,max_teams:100,prize_pence:0,checkpoints:[p]};
  assert(missingItems(d).some(i=>i.includes('QR marker')));
  c.answer='bad';assert.match(validateDraft(d),/valid QR/);
  c.answer=newMarkerCode();assert.equal(validateDraft(d),'');assert.equal(missingItems(d).length,0);
  p.challenges.push({...c,id:crypto.randomUUID()});assert.match(validateDraft(d),/own code/);
- p.challenges.pop();c.type='photo';assert(missingItems(d).some(i=>i.includes('not enabled')));
+ p.challenges.pop();c.type='photo';c.answer='';assert.equal(missingItems(d).length,0);
 });
 test('encoder produces deterministic square version 3 QR with three finder patterns',()=>{
  const code='HL-112233445566778899AABBCC',m=markerMatrix(code);

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {STANDARD_PRACTICE_RULES,rulesPreview,rulesDetails,rulesAcknowledgement,preflightForm} from '../public/practice-rules.js';
 test('standard rules preview matches the authoritative migration',()=>{
- const sql=fs.readFileSync(new URL('../supabase/migrations/20270102110506_hunt_practice_rules_and_preflight.sql',import.meta.url),'utf8');
+ const sql=fs.readFileSync(new URL('../supabase/migrations/20270102111301_hunt_private_photo_evidence.sql',import.meta.url),'utf8');
  assert.equal(sql.split('$text$')[1],STANDARD_PRACTICE_RULES);
  assert.equal(rulesPreview('  '),STANDARD_PRACTICE_RULES);
  assert.match(rulesPreview('Meet the organiser.'),/Event-specific instructions:\nMeet the organiser\./);

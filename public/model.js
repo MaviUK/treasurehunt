@@ -20,6 +20,7 @@ export function validateDraft(d){
   if(!d.title.trim()||!d.town.trim()||!d.event_date||!d.start_time)return 'Enter event title, town, date and start time.';
   if(!Number.isInteger(d.max_teams)||d.max_teams<2||d.max_teams>1000)return 'Choose 2–1,000 teams.';
   if(!Number.isInteger(d.prize_pence)||d.prize_pence<0||d.prize_pence>10000000)return 'Prize fund must be between £0 and £100,000.';
+  if(d.registration_cutoff_minutes!=null&&(!Number.isInteger(d.registration_cutoff_minutes)||d.registration_cutoff_minutes<5||d.registration_cutoff_minutes>10080))return 'Registration deadline must be 5 minutes to 7 days before start.';
   if(String(d.additional_rules??'').length>2000)return 'Event-specific rules must be at most 2,000 characters.';
   if(d.checkpoints.length>100)return 'Maximum 100 checkpoint drafts.';
   const ids=new Set(),markerCodes=new Set();

@@ -41,7 +41,7 @@ export async function createSeries(form){
   return request('/rest/v1/rpc/hunt_create_series',{method:'POST',body:form});
 }
 export async function saveEvent(d){
-  const fields=['title','town','event_date','start_time','max_teams','min_players','max_players','prize_pence','checkpoints','state','additional_rules'];
+  const fields=['title','town','event_date','start_time','max_teams','min_players','max_players','prize_pence','checkpoints','state','additional_rules','registration_cutoff_minutes'];
   const patch=Object.fromEntries(fields.map(f=>[f,d[f]]));
   const rows=await request('/rest/v1/hunt_event_drafts?id=eq.'+encodeURIComponent(d.id)+'&revision=eq.'+Number(d.revision),{method:'PATCH',body:patch,prefer:'return=representation'});
   if(!rows?.length)throw Error('This draft changed on another device. Reload before saving again.');
@@ -53,7 +53,7 @@ export async function signInPlayer(email,password){
   const d=await request('/auth/v1/token?grant_type=password',{method:'POST',auth:false,body:{email,password}});
   acceptSession(d);return currentUser;
 }
-export const readPracticeLobbies=()=>request('/rest/v1/hunt_practice_lobbies?select=*&order=event_date.asc,start_time.asc');
+export const readPracticeLobbies=()=>rpc('hunt_player_lobbies');
 const rpc=(name,params={})=>request('/rest/v1/rpc/'+name,{method:'POST',body:params});
 export const readMyTeams=()=>rpc('hunt_my_teams');
 export const createPracticeTeam=(eventId,name,nickname)=>rpc('hunt_create_team',{p_event_id:eventId,p_name:name,p_nickname:nickname});
@@ -118,3 +118,6 @@ async function storageRequest(path,{method='GET',body,headers={},kind='json'}={}
 export const uploadPhoto=(path,blob)=>storageRequest(PHOTO_BUCKET+'/'+storagePath(path),{method:'POST',body:blob,headers:{'Content-Type':'image/jpeg','x-upsert':'false','Cache-Control':'no-store'}});
 export const readPhoto=path=>storageRequest('authenticated/'+PHOTO_BUCKET+'/'+storagePath(path),{kind:'blob'});
 export const removePhotos=paths=>storageRequest(PHOTO_BUCKET,{method:'DELETE',body:JSON.stringify({prefixes:paths.map(path=>{storagePath(path);return path})}),headers:{'Content-Type':'application/json'}});
+
+export const postAnnouncement=(eventId,kind,message)=>rpc('hunt_post_announcement',{p_event_id:eventId,p_kind:kind,p_message:message});
+export const ackAnnouncement=(eventId,announcementId)=>rpc('hunt_ack_announcement',{p_event_id:eventId,p_announcement_id:announcementId});
